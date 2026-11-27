@@ -1,0 +1,132 @@
+CREATE DATABASE IF NOT EXISTS construction_tracker CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE construction_tracker;
+
+CREATE TABLE IF NOT EXISTS users (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(120) NOT NULL,
+  email VARCHAR(190) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  role ENUM('ADMIN','SUPERVISOR') NOT NULL,
+  phone VARCHAR(30),
+  is_active BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS sites (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(150) NOT NULL,
+  code VARCHAR(40) UNIQUE,
+  address TEXT,
+  status ENUM('ACTIVE','INACTIVE') DEFAULT 'ACTIVE',
+  daily_reminder_time VARCHAR(10) DEFAULT '18:30',
+  whatsapp_group_phone VARCHAR(30),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS user_sites (
+  user_id BIGINT UNSIGNED NOT NULL,
+  site_id BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (user_id, site_id),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS workers (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  site_id BIGINT UNSIGNED NOT NULL,
+  name VARCHAR(120) NOT NULL,
+  worker_type ENUM('MISTRI','BIGARI','BAI','HELPER','OTHER') NOT NULL,
+  phone VARCHAR(30),
+  daily_wage DECIMAL(10,2) DEFAULT 0.00,
+  is_active BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE,
+  INDEX idx_workers_site_type (site_id, worker_type)
+);
+
+CREATE TABLE IF NOT EXISTS drawings (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  site_id BIGINT UNSIGNED NOT NULL,
+  name VARCHAR(180) NOT NULL,
+  file_url LONGTEXT NOT NULL,
+  file_type ENUM('PDF','PNG','JPG','SVG') NOT NULL,
+  page_width DECIMAL(12,4) NOT NULL DEFAULT 1000.0000,
+  page_height DECIMAL(12,4) NOT NULL DEFAULT 700.0000,
+  scale_px_per_ft DECIMAL(12,4) DEFAULT 20.0000,
+  calibration_data JSON,
+  uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE,
+  INDEX idx_drawings_site (site_id)
+);
+
+CREATE TABLE IF NOT EXISTS walls (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  site_id BIGINT UNSIGNED NOT NULL,
+  drawing_id BIGINT UNSIGNED NOT NULL,
+  wall_code VARCHAR(50) NOT NULL,
+  wall_name VARCHAR(120),
+  length_ft DECIMAL(10,3) NOT NULL,
+  thickness_in DECIMAL(6,2) NOT NULL DEFAULT 9.00,
+  target_height_ft DECIMAL(8,3) NOT NULL DEFAULT 9.000,
+  polygon_json JSON NOT NULL,
+  FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE,
+  FOREIGN KEY (drawing_id) REFERENCES drawings(id) ON DELETE CASCADE,
+  UNIQUE KEY uq_drawing_wall_code (drawing_id, wall_code),
+  INDEX idx_walls_site_drawing (site_id, drawing_id)
+);
+
+CREATE TABLE IF NOT EXISTS attendance (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  site_id BIGINT UNSIGNED NOT NULL,
+  worker_id BIGINT UNSIGNED NOT NULL,
+  attendance_date DATE NOT NULL,
+  status ENUM('PRESENT','ABSENT') NOT NULL,
+  marked_by BIGINT UNSIGNED NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE,
+  FOREIGN KEY (worker_id) REFERENCES workers(id) ON DELETE CASCADE,
+  FOREIGN KEY (marked_by) REFERENCES users(id),
+  UNIQUE KEY uq_worker_date (worker_id, attendance_date),
+  INDEX idx_attendance_site_date (site_id, attendance_date)
+);
+
+CREATE TABLE IF NOT EXISTS progress_entries (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  site_id BIGINT UNSIGNED NOT NULL,
+  drawing_id BIGINT UNSIGNED NOT NULL,
+  wall_id BIGINT UNSIGNED NOT NULL,
+  mistri_id BIGINT UNSIGNED NOT NULL,
+  helper_id BIGINT UNSIGNED NULL,
+  entry_date DATE NOT NULL,
+  milestone_label ENUM('UP_TO_3_FT','UP_TO_5_FT','UP_TO_9_FT') NOT NULL,
+  completed_height_ft DECIMAL(8,3) NOT NULL,
+  length_ft DECIMAL(10,3) NOT NULL,
+  thickness_in DECIMAL(6,2) NOT NULL,
+  area_sqft DECIMAL(12,3) NOT NULL,
+  volume_cuft DECIMAL(12,3) NOT NULL,
+  brass DECIMAL(12,4) NOT NULL,
+  estimated_bricks INT UNSIGNED NOT NULL,
+  notes TEXT,
+  created_by BIGINT UNSIGNED NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE,
+  FOREIGN KEY (drawing_id) REFERENCES drawings(id),
+  FOREIGN KEY (wall_id) REFERENCES walls(id),
+  FOREIGN KEY (mistri_id) REFERENCES workers(id),
+  FOREIGN KEY (helper_id) REFERENCES workers(id),
+  FOREIGN KEY (created_by) REFERENCES users(id),
+  INDEX idx_progress_site_date (site_id, entry_date)
+);
+
+CREATE TABLE IF NOT EXISTS daily_access_tokens (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  site_id BIGINT UNSIGNED NOT NULL,
+  supervisor_id BIGINT UNSIGNED NOT NULL,
+  token VARCHAR(128) NOT NULL UNIQUE,
+  valid_date DATE NOT NULL,
+  expires_at DATETIME NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE,
+  FOREIGN KEY (supervisor_id) REFERENCES users(id) ON DELETE CASCADE
+);
