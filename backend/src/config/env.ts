@@ -9,7 +9,7 @@ export const env = {
     host: process.env.DB_HOST || 'localhost',
     port: Number(process.env.DB_PORT || 3306),
     user: process.env.DB_USER || 'root',
-    password: process.env.DB_PASSWORD || '',
+    password: process.env.DB_PASSWORD || 'Nita@1234',
     database: process.env.DB_NAME || 'construction_tracker',
   },
   jwtSecret: process.env.JWT_SECRET || 'dev_construction_secret_2026',

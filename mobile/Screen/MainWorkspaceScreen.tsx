@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { apiFetch } from '../services/api';
 import { SiteHeaderBar, SiteItem } from '../components/SiteHeaderBar';
-import { MobileUser } from './LoginScreen';
+import type { MobileUser } from './LoginScreen';
 import { DashboardModule } from '../modules/dashboard/DashboardModule';
 import { WallProgressModule } from '../modules/wall-progress/WallProgressModule';
 import { AttendanceModule } from '../modules/attendance/AttendanceModule';

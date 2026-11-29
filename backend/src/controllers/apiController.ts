@@ -1,8 +1,7 @@
 import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
 import path from 'path';
-import { env } from '../config/env';
+
 import { memoryStore } from '../services/dataStore';
 import { calculateWallProgress, MILESTONE_HEIGHT_MAP } from '../services/progressCalculationService';
 import { dispatchWhatsAppReport, DailySummaryReportData } from '../services/whatsappService';
@@ -72,35 +71,6 @@ export function buildDailyReportForSite(siteId: number, dateStr: string): DailyS
       };
     }),
   };
-}
-
-export function login(req: Request, res: Response): void {
-  const { email, password } = req.body as { email?: string; password?: string };
-  if (!email || !password) {
-    res.status(400).json({ error: 'Email and password are required.' });
-    return;
-  }
-  const user = memoryStore.users.find(
-    (u) => u.email.toLowerCase() === email.trim().toLowerCase() && u.isActive
-  );
-  if (!user || !bcrypt.compareSync(password, user.passwordHash)) {
-    res.status(401).json({ error: 'Invalid credentials.' });
-    return;
-  }
-  const assignedSiteIds =
-    user.role === 'ADMIN'
-      ? memoryStore.sites.map((s) => s.id)
-      : memoryStore.userSites.filter((us) => us.userId === user.id).map((us) => us.siteId);
-
-  const payload: AuthPayload = {
-    userId: user.id,
-    email: user.email,
-    role: user.role,
-    name: user.name,
-    assignedSiteIds,
-  };
-  const token = jwt.sign(payload, env.jwtSecret, { expiresIn: '24h' });
-  res.json({ token, user: payload });
 }
 
 export function getAdminDashboard(req: Request, res: Response): void {
